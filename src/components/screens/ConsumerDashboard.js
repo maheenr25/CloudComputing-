@@ -17,7 +17,7 @@ import {
 } from "../utils/availability";
 import { styles } from "../styles/ConsumerDashboard.styles";
 
-export default function ConsumerDashboard({ navigation }) {
+export default function ConsumerDashboard({ navigation, route }) {
   const { user, logout } = useAuth();
   const { users, services, bookings, createBooking, updateBooking, dataError, loading } =
     useAppData();
@@ -32,6 +32,14 @@ export default function ConsumerDashboard({ navigation }) {
   const [bookingStartTime, setBookingStartTime] = useState("");
   const [bookingEndTime, setBookingEndTime] = useState("");
   const myBookings = bookings.filter((item) => item.consumerId === user?.id);
+
+  useEffect(() => {
+    const service = services.find((item) => item.id === route?.params?.serviceId);
+    if (!service) return;
+    setActiveTab("explore");
+    setBookingService(service);
+    navigation.setParams({ serviceId: undefined });
+  }, [navigation, route?.params?.serviceId, services]);
 
   useEffect(() => {
     if (!nearbyOnly) {
@@ -156,7 +164,9 @@ export default function ConsumerDashboard({ navigation }) {
     <Card key={service.id} style={styles.serviceCard}>
       <Card.Content>
         <View style={styles.serviceHeader}>
-          <Text style={styles.serviceName}>{service.name}</Text>
+          <TouchableOpacity onPress={() => navigation.navigate("ServiceDetails", { serviceId: service.id })}>
+            <Text style={styles.serviceName}>{service.name}</Text>
+          </TouchableOpacity>
           <Chip compact>{service.category}</Chip>
         </View>
         <TouchableOpacity
@@ -209,7 +219,9 @@ export default function ConsumerDashboard({ navigation }) {
       <Card.Content>
         <View style={styles.bookingHeader}>
           <View style={styles.bookingInfo}>
-            <Text style={styles.bookingTitle}>{booking.serviceName}</Text>
+            <TouchableOpacity onPress={() => navigation.navigate("BookingDetails", { bookingId: booking.id })}>
+              <Text style={styles.bookingTitle}>{booking.serviceName}</Text>
+            </TouchableOpacity>
             <Text style={styles.bookingProvider}>
               Provider: {booking.providerName}
             </Text>
@@ -292,6 +304,9 @@ export default function ConsumerDashboard({ navigation }) {
         </View>
         <TouchableOpacity onPress={logout}>
           <Icon name="logout" size={24} color="#2f3a33" />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate("Activity")} accessibilityLabel="Open activity">
+          <Icon name="bell-outline" size={24} color="#4f8f80" />
         </TouchableOpacity>
       </View>
       <View style={styles.tabs}>
