@@ -10,6 +10,11 @@ const transitions = {
 };
 router.use(authenticate);
 
+function isBookingDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return !value.startsWith("0000") && new Date(value).toJSON()?.slice(0, 10) === value;
+}
+
 router.get("/", asyncRoute(async (req, res) => {
   let query = req.supabase.from("bookings").select("*").order("created_at", { ascending: false });
   if (req.user.role === "consumer") query = query.eq("consumer_id", req.user.id);
@@ -42,6 +47,9 @@ router.post("/", requireRole("consumer"), asyncRoute(async (req, res) => {
     return res.status(400).json({
       error: "service_id, booking_date, booking_time and booking_end_time are required",
     });
+  }
+  if (!isBookingDate(bookingDate)) {
+    return res.status(400).json({ error: "booking_date must be a valid date in YYYY-MM-DD format" });
   }
   if (!isValidTimeRange(bookingTime, bookingEndTime)) {
     return res.status(400).json({

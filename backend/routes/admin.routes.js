@@ -40,7 +40,7 @@ router.patch("/users/:id", asyncRoute(async (req, res) => {
   }
   const input = pick(req.body || {}, allowedFields);
   if (!Object.keys(input).length) return res.status(400).json({ error: "No editable profile fields supplied" });
-  if (input.role && !["admin", "provider", "consumer"].includes(input.role)) {
+  if (input.role !== undefined && !["admin", "provider", "consumer"].includes(input.role)) {
     return res.status(400).json({ error: "Invalid role" });
   }
   const { data, error } = await req.supabase.from("profiles").update(input)
