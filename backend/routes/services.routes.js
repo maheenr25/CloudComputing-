@@ -1,79 +1,102 @@
-const { Router } = require("express");
-const { authenticate } = require("../middleware/auth.middleware");
-const { httpError, isUuid, queryData } = require("./route.utils");
+const express = require("express");
+const { authenticate, requireRole } = require("../middleware/auth.middleware");
+const { asyncRoute, pick, isUuid } = require("./route.utils");
 
-const router = Router();
-const fields = ["title", "description", "price", "active"];
+const router = express.Router();
+const fields = ["name", "category", "description", "price", "duration_minutes", "availability_text", "is_active"];
 
 router.use(authenticate);
 
-router.param("id", (_req, _res, next, id) => {
-  next(isUuid(id) ? undefined : httpError(400, "Invalid service id"));
-});
-
-function serviceInput(body = {}, creating = false) {
-  const input = Object.fromEntries(
-    fields.filter((field) => Object.hasOwn(body, field)).map((field) => [field, body[field]]),
-  );
-
-  if (creating || Object.hasOwn(input, "title")) {
-    if (typeof input.title !== "string" || !input.title.trim()) {
-      throw httpError(400, "title must be a non-empty string");
-    }
-    input.title = input.title.trim();
+async function ensureServiceCategory(supabase, category) {
+  const name = typeof category === "string" ? category.trim() : "";
+  if (!name || name.length > 100) {
+    const error = new Error("category must contain between 1 and 100 characters");
+    error.status = 400;
+    error.publicMessage = error.message;
+    throw error;
   }
+  const { data: existing, error: lookupError } = await supabase
+    .from("service_categories")
+    .select("name")
+    .eq("name", name)
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+  if (existing) return name;
 
-  if (creating || Object.hasOwn(input, "price")) {
-    if (typeof input.price !== "number" || !/^\d{1,8}(\.\d{1,2})?$/.test(String(input.price))) {
-      throw httpError(400, "price must be between 0 and 99999999.99 with at most two decimal places");
-    }
-  }
+  const { error: insertError } = await supabase
+    .from("service_categories")
+    .insert({ name });
+  if (!insertError) return name;
+  if (insertError.code !== "23505") throw insertError;
 
-  if (Object.hasOwn(input, "description")
-      && input.description !== null && typeof input.description !== "string") {
-    throw httpError(400, "description must be a string or null");
-  }
-  if (Object.hasOwn(input, "active") && typeof input.active !== "boolean") {
-    throw httpError(400, "active must be a boolean");
-  }
-  if (!Object.keys(input).length) throw httpError(400, "No editable service fields supplied");
-
-  return input;
+  const { data: concurrentInsert, error: confirmError } = await supabase
+    .from("service_categories")
+    .select("name")
+    .eq("name", name)
+    .maybeSingle();
+  if (confirmError) throw confirmError;
+  if (!concurrentInsert) throw insertError;
+  return name;
 }
 
-router.get("/", async (req, res) => {
-  const data = await queryData(req.supabase.from("services").select().order("created_at", { ascending: false }));
+router.get("/", asyncRoute(async (req, res) => {
+  let query = req.supabase.from("services").select("*").order("created_at", { ascending: false });
+  if (req.query.category) query = query.eq("category", req.query.category);
+  if (req.query.provider_id && req.user.role === "admin") query = query.eq("provider_id", req.query.provider_id);
+  if (req.user.role === "provider") query = query.eq("provider_id", req.user.id);
+  else if (req.user.role !== "admin") query = query.eq("is_active", true);
+  const { data, error } = await query;
+  if (error) throw error;
   res.json({ data });
-});
+}));
 
-router.get("/:id", async (req, res) => {
-  const data = await queryData(req.supabase.from("services").select().eq("id", req.params.id).maybeSingle());
-  if (!data) throw httpError(404, "Service not found");
+router.get("/:id", asyncRoute(async (req, res) => {
+  if (!isUuid(req.params.id)) return res.status(400).json({ error: "Invalid service id" });
+  const { data, error } = await req.supabase.from("services").select("*").eq("id", req.params.id).maybeSingle();
+  if (error) throw error;
+  if (!data) return res.status(404).json({ error: "Service not found" });
   res.json({ data });
-});
+}));
 
-router.post("/", async (req, res) => {
-  const input = serviceInput(req.body, true);
-  const data = await queryData(req.supabase.from("services")
-    .insert({ ...input, provider_id: req.user.id }).select().single());
-  res.location(`/api/services/${data.id}`).status(201).json({ data });
-});
+router.post("/", requireRole("provider"), asyncRoute(async (req, res) => {
+  const input = pick(req.body || {}, fields);
+  if (!input.name || !input.category || !input.description || input.price === undefined || input.duration_minutes === undefined) {
+    return res.status(400).json({ error: "name, category, description, price and duration_minutes are required" });
+  }
+  input.category = await ensureServiceCategory(req.supabase, input.category);
+  const { data, error } = await req.supabase.from("services")
+    .insert({ ...input, provider_id: req.user.id })
+    .select("*").single();
+  if (error) throw error;
+  res.status(201).json({ data });
+}));
 
-async function updateOwnedService(req, input) {
-  const data = await queryData(req.supabase.from("services").update(input)
-    .eq("id", req.params.id).eq("provider_id", req.user.id).select().maybeSingle());
-  if (!data) throw httpError(404, "Service not found");
-  return data;
+async function updateService(req, res) {
+  if (!isUuid(req.params.id)) return res.status(400).json({ error: "Invalid service id" });
+  const input = pick(req.body || {}, fields);
+  if (!Object.keys(input).length) return res.status(400).json({ error: "No editable service fields supplied" });
+  if (input.category !== undefined) {
+    input.category = await ensureServiceCategory(req.supabase, input.category);
+  }
+  let query = req.supabase.from("services").update(input).eq("id", req.params.id);
+  if (req.user.role !== "admin") query = query.eq("provider_id", req.user.id);
+  const { data, error } = await query.select("*").maybeSingle();
+  if (error) throw error;
+  if (!data) return res.status(404).json({ error: "Service not found" });
+  res.json({ data });
 }
 
-router.patch("/:id", async (req, res) => {
-  const data = await updateOwnedService(req, serviceInput(req.body));
-  res.json({ data });
-});
+router.patch("/:id", requireRole("provider", "admin"), asyncRoute(updateService));
+router.put("/:id", requireRole("provider", "admin"), asyncRoute(updateService));
 
-router.delete("/:id", async (req, res) => {
-  await updateOwnedService(req, { active: false });
+router.delete("/:id", requireRole("provider", "admin"), asyncRoute(async (req, res) => {
+  if (!isUuid(req.params.id)) return res.status(400).json({ error: "Invalid service id" });
+  let query = req.supabase.from("services").update({ is_active: false }).eq("id", req.params.id);
+  if (req.user.role !== "admin") query = query.eq("provider_id", req.user.id);
+  const { data, error } = await query.select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) return res.status(404).json({ error: "Service not found" });
   res.status(204).end();
-});
+}));
 
 module.exports = router;
