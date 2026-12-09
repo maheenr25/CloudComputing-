@@ -16,7 +16,9 @@ router.get("/summary", asyncRoute(async (req, res) => {
 }));
 
 router.get("/users", asyncRoute(async (req, res) => {
-  const { data, error } = await req.supabase.from("profiles").select("*").order("created_at", { ascending: false });
+  // Some deployed databases predate profiles.created_at and only expose updated_at.
+  // Keep the admin directory compatible with both schema versions.
+  const { data, error } = await req.supabase.from("profiles").select("*").order("updated_at", { ascending: false });
   if (error) throw error;
   res.json({ data });
 }));
