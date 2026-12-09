@@ -1,29 +1,59 @@
+function asyncRoute(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+}
+
+function applyFilters(query, filters) {
+  return Object.entries(filters).reduce(
+    (current, [key, value]) => (value === undefined ? current : current.eq(key, value)),
+    query,
+  );
+}
+
+function pick(source, keys) {
+  return Object.fromEntries(
+    keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]),
+  );
+}
+
 function isUuid(value) {
-  return typeof value === "string"
-    && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function httpError(status, message) {
-  return Object.assign(new Error(message), { status, publicMessage: message });
+function timeToSeconds(value) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(String(value || ""));
+  if (!match) return null;
+  return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] || 0);
 }
 
-async function queryData(query) {
-  const { data, error, status } = await query;
-  if (!error) return data;
-
-  if (status === 401) throw httpError(401, "Invalid or expired bearer token");
-  if (status === 403 || error.code === "42501") {
-    throw httpError(403, "You do not have permission to perform this action");
-  }
-  if (error.code === "23503") {
-    throw httpError(409, "A required user profile or related record is missing");
-  }
-  if (error.code === "23505") throw httpError(409, "The record already exists");
-  if (status === 0 || status >= 500) {
-    throw httpError(503, "Supabase data is unavailable");
-  }
-
-  throw new Error(`Supabase query failed (${error.code || status})`);
+function isValidTimeRange(start, end) {
+  const startSeconds = timeToSeconds(start);
+  const endSeconds = timeToSeconds(end);
+  return startSeconds !== null && endSeconds !== null && endSeconds > startSeconds;
 }
 
-module.exports = { isUuid, httpError, queryData };
+function haversineKm(from, to) {
+  const radians = (degrees) => (degrees * Math.PI) / 180;
+  const latitudeDelta = radians(to.latitude - from.latitude);
+  const longitudeDelta = radians(to.longitude - from.longitude);
+  const a =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(radians(from.latitude)) *
+      Math.cos(radians(to.latitude)) *
+      Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function isValidRadiusKm(radiusKm) {
+  return Number.isFinite(radiusKm) && radiusKm > 0 && radiusKm <= 100;
+}
+
+module.exports = {
+  asyncRoute,
+  applyFilters,
+  pick,
+  isUuid,
+  isValidTimeRange,
+  haversineKm,
+  isValidRadiusKm,
+};

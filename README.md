@@ -1,16 +1,16 @@
 # FlexiTask
 
-Basic coursework starter repository.
+Expo/React Native service marketplace connected to an Express REST API and Supabase Auth/PostgreSQL.
 
 ## Current contents
 
 - npm project configuration at the repository root
 - Express REST API foundation in `backend/`
-- Expo configuration files for future frontend setup
+- Expo/React Native frontend screens, navigation and shared theme
 - environment templates
 - frontend working area in `src/` and initial database schema in `supabase/`
 
-The previous application implementation has intentionally been removed so team members can build the project from a clean starting point.
+The frontend uses the Supabase public key for authentication and sends the resulting bearer token to the backend API. Keep server credentials in `backend/.env` only.
 
 ## Basic setup
 
@@ -19,6 +19,10 @@ npm install
 ```
 
 Create local environment files from `.env.example` and `backend/.env.example` when implementation begins. Do not commit those local files.
+
+### Frontend configuration
+
+Copy `.env.example` to `.env` and set `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY`, and `EXPO_PUBLIC_API_URL`. Use `http://localhost:3001` for web, or the computer's LAN IPv4 address on a physical phone.
 
 ## Run the backend
 
@@ -48,5 +52,15 @@ Maheen’s current booking policies allow reads and inserts. Booking status chan
 
 ## Database foundation
 
-The initial Supabase schema is in `supabase/schema.sql`. Apply it only to a new coursework Supabase project. Future migrations should be added separately under `supabase/migrations/`.
+The initial Supabase schema is in `supabase/schema.sql`. Apply it only to a new coursework Supabase project.
+
+**Existing coursework database:** apply these migrations in timestamp order, one at a time:
+
+   1. `supabase/migrations/20261204165000_cleanup_legacy_policies.sql`
+   2. `supabase/migrations/20261207184500_add_booking_end_time.sql`
+   3. `supabase/migrations/20261208100000_harden_booking_and_payment_access.sql`
+
+3. Start the frontend and backend after configuring both environment files.
+
+Future migrations should be added separately under `supabase/migrations/`.
 
