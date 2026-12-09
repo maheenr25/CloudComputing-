@@ -359,7 +359,9 @@ export default function ProviderDashboard({ navigation }) {
             <Card.Content>
               <View style={styles.bookingHeader}>
                 <View>
-                  <Text style={styles.bookingTitle}>{booking.serviceName}</Text>
+                  <TouchableOpacity onPress={() => navigation.navigate("BookingDetails", { bookingId: booking.id })}>
+                    <Text style={styles.bookingTitle}>{booking.serviceName}</Text>
+                  </TouchableOpacity>
                   <Text style={styles.bookingDetails}>
                     {booking.consumerName} · {formatDate(booking.date)} at {booking.time}
                     {booking.endTime ? `–${booking.endTime}` : ""}
