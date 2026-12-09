@@ -1,0 +1,9 @@
+{
+  "name": "flexitask-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Starter backend package for the FlexiTask coursework",
+  "engines": {
+    "node": ">=18"
+  }
+}
