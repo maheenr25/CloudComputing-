@@ -1,14 +1,22 @@
-const { STATUS_CODES } = require("node:http");
+require("dotenv").config();
+
 const express = require("express");
-const { requireAuth } = require("./auth");
-const services = require("./routes/services.routes");
-const bookings = require("./routes/bookings.routes");
+const cors = require("cors");
+const helmet = require("helmet");
+const { createRateLimiter } = require("./middleware/rateLimit.middleware");
+const { notFound, errorHandler } = require("./middleware/error.middleware");
 
 const app = express();
-
 app.disable("x-powered-by");
+app.use(helmet());
+app.use(cors({
+  origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim()) : true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+}));
 app.use(express.json({ limit: "100kb" }));
 
+<<<<<<< HEAD
 // Expo web needs CORS; native clients do not send an Origin header.
 app.use((req, res, next) => {
   const allowedOrigins = (process.env.CORS_ORIGIN || "")
@@ -35,37 +43,32 @@ app.get("/api/auth/me", requireAuth(), (req, res) => {
     id: req.auth.user.id,
     email: req.auth.user.email || null,
     role: req.auth.role || null,
+=======
+const instanceId = process.env.HOSTNAME || `${process.pid}-local`;
+const health = (req, res) =>
+  res.status(200).json({
+    status: "ok",
+    instance: instanceId,
+>>>>>>> 856be58f712e8ae8949974dce63b43c0c96549bb
   });
-});
 
-app.use("/api/services", services);
-app.use("/api/bookings", bookings);
+app.get("/health", health);
+app.get("/api/health", health);
+app.use(createRateLimiter({
+  windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+  max: Number(process.env.RATE_LIMIT_MAX) || 120,
+}));
+app.get("/api/instance", (req, res) => res.status(200).json({ instance: instanceId }));
+app.use("/api/auth", require("./routes/auth.routes"));
+app.use("/api/services", require("./routes/services.routes"));
+app.use("/api/bookings", require("./routes/bookings.routes"));
+app.use("/api/messages", require("./routes/messages.routes"));
+app.use("/api/payments", require("./routes/payments.routes"));
+app.use("/api/users", require("./routes/users.routes"));
+app.use("/api/admin", require("./routes/admin.routes"));
+app.use("/api/location", require("./routes/location.routes"));
 
-app.use((_req, res) => {
-  res.status(404).json({ error: "Route not found" });
-});
-
-app.use((error, _req, res, next) => {
-  if (res.headersSent) return next(error);
-
-  if (error.type === "entity.parse.failed") {
-    return res.status(400).json({ error: "Invalid JSON" });
-  }
-
-  if (error.type === "entity.too.large") {
-    return res.status(413).json({ error: "Request body too large" });
-  }
-
-  if (error.publicMessage) {
-    return res.status(error.status).json({ error: error.publicMessage });
-  }
-
-  if (error.status >= 400 && error.status < 500) {
-    return res.status(error.status).json({ error: STATUS_CODES[error.status] });
-  }
-
-  console.error(error);
-  return res.status(500).json({ error: "Internal server error" });
-});
+app.use(notFound);
+app.use(errorHandler);
 
 module.exports = app;
