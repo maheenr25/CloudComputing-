@@ -1,7 +1,8 @@
 require("dotenv").config();
 
 const app = require("./app");
-const port = Number(process.env.PORT) || 3001;
+const { validateRuntimeEnvironment } = require("./config/runtime");
+const { port } = validateRuntimeEnvironment();
 
 const server = app.listen(port, () => {
   console.log(`FlexiTask API listening on port ${port}`);
