@@ -155,13 +155,13 @@ export const AppDataProvider = ({ children }) => {
     setLoading(true);
     setDataError(null);
     try {
-      const profilesQuery =
+      const profilesRequest =
         user.role === "admin"
           ? apiRequest("/api/admin/users")
           : supabase.from("profile_directory").select("id, name, role, postcode");
       const [initialProfilesRes, servicesResponse, bookingsResponse, paymentsResponse] =
         await Promise.all([
-          profilesQuery,
+          profilesRequest,
           apiRequest("/api/services"),
           apiRequest("/api/bookings"),
           apiRequest("/api/payments"),
@@ -232,7 +232,7 @@ export const AppDataProvider = ({ children }) => {
         setMessageError(error.message);
       }
     } catch (error) {
-      console.error("Failed to load Supabase data:", error);
+      console.error("Failed to load FlexiTask data:", error);
       setDataError(error.message);
       setProfiles([]);
       setServices([]);
@@ -247,7 +247,7 @@ export const AppDataProvider = ({ children }) => {
 
   useEffect(() => {
     refreshData();
-  }, [user?.id]);
+  }, [user?.id, user?.role]);
 
   useEffect(() => {
     if (!user?.id || !UUID_REGEX.test(user.id)) return undefined;
@@ -258,7 +258,7 @@ export const AppDataProvider = ({ children }) => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user?.id]);
+  }, [user?.id, user?.role]);
 
   const users = useMemo(() => profiles, [profiles]);
   const allServices = useMemo(() => services, [services]);

@@ -18,7 +18,7 @@ const title = { fontSize: 20, fontWeight: "700", color: "#2f3a33" };
 const content = { padding: 16 };
 
 export default function AdminUsersScreen({ navigation }) {
-  const { users, updateProfileRecord } = useAppData();
+  const { users, loading, dataError, updateProfileRecord } = useAppData();
   const [query, setQuery] = useState("");
   const visibleUsers = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -71,7 +71,9 @@ export default function AdminUsersScreen({ navigation }) {
             </Card.Content>
           </Card>
         )) : (
-          <Text style={{ color: "#6b756f" }}>No users are available.</Text>
+          <Text style={{ color: "#6b756f" }}>
+            {dataError || (loading ? "Loading users…" : "No users are available.")}
+          </Text>
         )}
       </ScrollView>
     </View>

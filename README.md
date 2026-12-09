@@ -44,20 +44,31 @@ DEPLOYMENT_URL=https://api.example.com npm run verify:deployment
 
 Set `DEPLOYMENT_ACCESS_TOKEN` as well to verify an authenticated `/api/auth/me` request. Without it, the verifier confirms that the endpoint correctly rejects unauthenticated requests.
 
+### Verify the routes against a test Supabase project
+
+Configure a disposable Supabase project with `supabase/schema.sql`. In the ignored `backend/.env` file, set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and the server-only `SUPABASE_SERVICE_ROLE_KEY`, then run:
+
+```bash
+cd backend
+npm run verify:supabase -- --disposable-project
+```
+
+The verifier starts Express locally, creates temporary consumer, provider and administrator accounts, and exercises the routes using their real Supabase access tokens. It calls Postcodes.io for location checks. The server-only key is used to set up and delete the fixture accounts. Deleting them removes their test data through the schema’s cascading foreign keys.
+
 ### Services and bookings
 
-Copy `backend/.env.example` to `backend/.env` and set `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the project URL and its public anon or publishable key. Use the project that contains the tables from `supabase/schema.sql`. Requests to the routes below require an `Authorization: Bearer <access_token>` header from a signed-in user. The user needs a matching `public.profiles` row to create services or bookings.
+Authenticated API requests use `Authorization: Bearer <access_token>` and require a matching `public.profiles` row.
 
 | Request | Behavior |
 | --- | --- |
 | `GET /api/services` or `GET /api/services/:id` | Read services visible to the caller under Supabase row-level security. |
-| `POST /api/services` | Create a service with `title` and numeric `price`. Optionally send `description` and `active`. |
-| `PATCH /api/services/:id` | Change any of those fields on a service you own. |
+| `POST /api/services` | Providers create a service with `name`, `category`, `description`, numeric `price`, and `duration_minutes`. `availability_text` and `is_active` are optional. |
+| `PATCH /api/services/:id` or `PUT /api/services/:id` | Change editable fields as the provider who owns the service or as an administrator. |
 | `DELETE /api/services/:id` | Deactivate a service you own while preserving bookings linked to it. |
 | `GET /api/bookings` or `GET /api/bookings/:id` | Read bookings visible to you as a booking participant. |
-| `POST /api/bookings` | Request an active service using `service_id` and an optional `scheduled_for` timestamp such as `2027-01-15T13:00:00Z`. The database defaults the status to `pending`. |
-
-Maheen’s current booking policies allow reads and inserts. Booking status changes and cancellations require an update policy and are outside these routes.
+| `POST /api/bookings` | Consumers request an active service with `service_id`, `booking_date` (`YYYY-MM-DD`), `booking_time`, and `booking_end_time` (24-hour time). The booking starts pending. |
+| `PATCH /api/bookings/:id` | Change the booking’s `status` according to the caller’s role and the database’s transition rules. |
+| `DELETE /api/bookings/:id` | Cancel an eligible pending or accepted booking. |
 
 ## Database foundation
 

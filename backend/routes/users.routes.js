@@ -38,7 +38,7 @@ async function updateProfile(req, res) {
     profileFields.push("role");
   }
   const input = pick(req.body || {}, profileFields);
-  if (input.role && !["admin", "provider", "consumer"].includes(input.role)) {
+  if (input.role !== undefined && !["admin", "provider", "consumer"].includes(input.role)) {
     return res.status(400).json({ error: "Invalid role" });
   }
   if (!Object.keys(input).length) return res.status(400).json({ error: "No editable profile fields supplied" });

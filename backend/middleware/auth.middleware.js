@@ -11,6 +11,9 @@ async function authenticate(req, res, next) {
   try {
     const supabase = createSupabaseClient(match[1]);
     const { data: authData, error: authError } = await supabase.auth.getUser(match[1]);
+    if (authError?.name === "AuthRetryableFetchError" || authError?.status >= 500) {
+      return res.status(503).json({ error: "Supabase authentication is unavailable" });
+    }
     if (authError || !authData?.user) {
       return res.status(401).json({ error: "Invalid or expired bearer token" });
     }

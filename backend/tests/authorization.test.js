@@ -162,6 +162,9 @@ function createTestSupabaseClient(token) {
   return {
     auth: {
       getUser: async (receivedToken) => {
+        if (receivedToken === "auth-outage-token") {
+          return { data: { user: null }, error: { name: "AuthRetryableFetchError", status: 0 } };
+        }
         const user = receivedToken === token ? identities[token] : null;
         return {
           data: { user: user || null },
@@ -215,6 +218,12 @@ test("authenticated users receive their verified identity and role", async () =>
   assert.deepEqual(response.body, {
     data: { id: ids.admin, email: "admin@example.test", role: "admin" },
   });
+});
+
+test("an upstream auth outage is reported as unavailable instead of invalid credentials", async () => {
+  const response = await api.get("/api/auth/me").set(withToken("auth-outage-token"));
+  assert.equal(response.status, 503);
+  assert.match(response.body.error, /authentication is unavailable/i);
 });
 
 test("consumers cannot create provider listings", async () => {
@@ -294,6 +303,33 @@ test("booking creation takes provider, consumer, price and status from trusted d
   assert.equal(response.body.data.consumer_id, ids.consumer);
   assert.equal(response.body.data.price, 42.5);
   assert.equal(response.body.data.status, "pending");
+});
+
+test("booking creation rejects nonexistent dates before inserting", async () => {
+  const response = await api
+    .post("/api/bookings")
+    .set(withToken("consumer-token"))
+    .send({
+      service_id: ids.service,
+      booking_date: "2026-02-30",
+      booking_time: "09:00",
+      booking_end_time: "10:00",
+    });
+
+  assert.equal(response.status, 400);
+  assert.match(response.body.error, /valid date/i);
+  assert.equal(state.bookings.length, 1);
+});
+
+test("profile update routes reject null and empty roles for other users", async () => {
+  for (const path of [`/api/admin/users/${ids.consumer}`, `/api/users/${ids.consumer}`]) {
+    for (const role of [null, ""]) {
+      const response = await api.patch(path).set(withToken("admin-token")).send({ role });
+      assert.equal(response.status, 400);
+      assert.equal(response.body.error, "Invalid role");
+    }
+  }
+  assert.equal(state.updates.length, 0);
 });
 
 test("providers cannot edit another provider's service or booking", async () => {
