@@ -35,6 +35,15 @@ npm start
 
 The API defaults to port 3001. Set `PORT` in the environment or in `backend/.env` to override it. Send a GET request to `http://localhost:3001/api/health` or `http://localhost:3001/health` to check whether the server is running. Both URLs return HTTP 200 with the status and instance identifier.
 
+The backend validates `PORT`, `SUPABASE_URL`, and `SUPABASE_ANON_KEY` before starting. Production deployments must also set `CORS_ORIGIN`. After deployment, verify the public API with:
+
+```bash
+cd backend
+DEPLOYMENT_URL=https://api.example.com npm run verify:deployment
+```
+
+Set `DEPLOYMENT_ACCESS_TOKEN` as well to verify an authenticated `/api/auth/me` request. Without it, the verifier confirms that the endpoint correctly rejects unauthenticated requests.
+
 ### Services and bookings
 
 Copy `backend/.env.example` to `backend/.env` and set `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the project URL and its public anon or publishable key. Use the project that contains the tables from `supabase/schema.sql`. Requests to the routes below require an `Authorization: Bearer <access_token>` header from a signed-in user. The user needs a matching `public.profiles` row to create services or bookings.

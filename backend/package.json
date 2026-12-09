@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "verify:deployment": "node scripts/verify-deployment.js",
     "test": "node --test tests/api.test.js tests/authorization.test.js tests/rate-limit.test.js tests/setup-docs.test.js",
     "test:load": "node scripts/load-test.js"
   },
