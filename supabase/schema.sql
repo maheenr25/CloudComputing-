@@ -102,3 +102,93 @@ create policy "Consumers can create their own bookings"
   on public.bookings for insert
   with check (consumer_id = auth.uid());
 
+create or replace function public.validate_booking_update()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  actor_role text;
+  actor_is_provider boolean;
+begin
+  if new.service_id <> old.service_id or new.consumer_id <> old.consumer_id then
+    raise exception 'Booking ownership and service cannot be changed';
+  end if;
+
+  select role into actor_role
+  from public.profiles
+  where id = auth.uid();
+
+  actor_is_provider := exists (
+    select 1
+    from public.services
+    where id = old.service_id
+      and provider_id = auth.uid()
+  );
+
+  if actor_role = 'admin' then
+    if not (
+      (old.status = 'pending' and new.status in ('accepted', 'declined', 'cancelled'))
+      or (old.status = 'accepted' and new.status in ('completed', 'cancelled'))
+      or (new.status = old.status)
+    ) then
+      raise exception 'Invalid booking status transition';
+    end if;
+  elsif actor_is_provider then
+    if not (
+      (old.status = 'pending' and new.status in ('accepted', 'declined'))
+      or (old.status = 'accepted' and new.status = 'completed')
+      or (new.status = old.status)
+    ) then
+      raise exception 'Providers may only accept, decline, or complete bookings';
+    end if;
+  elsif old.consumer_id = auth.uid() then
+    if not (
+      (old.status in ('pending', 'accepted') and new.status = 'cancelled')
+      or (new.status = old.status)
+    ) then
+      raise exception 'Consumers may only cancel pending or accepted bookings';
+    end if;
+  else
+    raise exception 'Only booking participants may update a booking';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists validate_booking_update on public.bookings;
+create trigger validate_booking_update
+  before update on public.bookings
+  for each row execute procedure public.validate_booking_update();
+
+create policy "Booking participants can update bookings"
+  on public.bookings for update
+  using (
+    consumer_id = auth.uid()
+    or exists (
+      select 1 from public.services
+      where services.id = bookings.service_id
+        and services.provider_id = auth.uid()
+    )
+    or exists (
+      select 1 from public.profiles
+      where profiles.id = auth.uid()
+        and profiles.role = 'admin'
+    )
+  )
+  with check (
+    consumer_id = auth.uid()
+    or exists (
+      select 1 from public.services
+      where services.id = bookings.service_id
+        and services.provider_id = auth.uid()
+    )
+    or exists (
+      select 1 from public.profiles
+      where profiles.id = auth.uid()
+        and profiles.role = 'admin'
+    )
+  );
+
