@@ -4,6 +4,7 @@
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   name text not null default '',
+  email text not null default '',
   role text not null default 'consumer' check (role in ('consumer', 'provider', 'admin')),
   postcode text,
   created_at timestamptz not null default now()
@@ -31,6 +32,33 @@ create table public.bookings (
 alter table public.profiles enable row level security;
 alter table public.services enable row level security;
 alter table public.bookings enable row level security;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  insert into public.profiles (id, name, email, role, postcode)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'name', ''),
+    coalesce(new.email, ''),
+    case
+      when new.raw_user_meta_data ->> 'role' in ('consumer', 'provider')
+        then new.raw_user_meta_data ->> 'role'
+      else 'consumer'
+    end,
+    nullif(new.raw_user_meta_data ->> 'postcode', '')
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
 
 create policy "Users can read their own profile"
   on public.profiles for select
