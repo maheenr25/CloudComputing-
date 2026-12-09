@@ -7,7 +7,7 @@ router.use(authenticate);
 
 router.get("/", asyncRoute(async (req, res) => {
   if (req.user.role === "admin") {
-    const { data, error } = await req.supabase.from("profiles").select("*").order("created_at", { ascending: false });
+    const { data, error } = await req.supabase.from("profiles").select("*").order("updated_at", { ascending: false });
     if (error) throw error;
     return res.json({ data });
   }
