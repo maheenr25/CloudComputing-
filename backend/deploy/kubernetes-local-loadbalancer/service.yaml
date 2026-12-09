@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: flexitask-api-loadbalancer
+  labels:
+    app: flexitask-api
+spec:
+  type: LoadBalancer
+  selector:
+    app: flexitask-api
+  ports:
+    - name: http
+      port: 3002
+      targetPort: http
+      protocol: TCP

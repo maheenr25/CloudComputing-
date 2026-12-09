@@ -89,12 +89,15 @@ Future migrations should be added separately under `supabase/migrations/`.
 The backend deployment files are under `backend/deploy/`:
 
 - `backend/deploy/docker/Dockerfile` builds a production Node.js image.
-- `backend/deploy/docker/docker-compose.yml` runs three API instances behind Nginx on `http://localhost:8080`.
+- `backend/deploy/docker/docker-compose.yml` runs three API instances behind HTTPS Nginx on `https://localhost`.
 - `backend/deploy/kubernetes/` contains a three-replica Deployment, ClusterIP Service, and CPU-based HPA.
+- `backend/deploy/kubernetes-gke-https/` provides a GKE HTTPS Ingress overlay.
+- `backend/deploy/kubernetes-gke-loadbalancer/` provides a GKE external LoadBalancer overlay.
+- `backend/deploy/kubernetes-local-loadbalancer/` provides a local LoadBalancer Service overlay.
 
 The API image provides `npm start` and `GET /health`. Copy `backend/.env.example` to `backend/.env` and add local Supabase values before running Compose. `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and the optional `SUPABASE_SERVICE_ROLE_KEY` are read from environment variables only; never commit `backend/.env` or place credentials in source code. Never expose the service-role key to the frontend.
 
-The Compose services share the `flexitask-network` network. Nginx routes to the three backend containers internally, while the host can access the API through `http://localhost:8080`. The Expo frontend can call `http://localhost:8080` from a browser, or `http://10.0.2.2:8080` from an Android emulator. Set the frontend API base URL to that address; do not use the internal `api-1` hostname from a host-run Expo app.
+The Compose services use generated self-signed certificates under `backend/deploy/docker/certs/` (ignored by Git). Nginx routes to the three backend containers over `https://localhost`; accept the local certificate warning during development. Set the Expo frontend API base URL to `https://localhost` from a browser or `https://10.0.2.2` from an Android emulator; do not use the internal `api-1` hostname from a host-run Expo app.
 
 ```bash
 docker compose -f backend/deploy/docker/docker-compose.yml up --build
