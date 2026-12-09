@@ -7,6 +7,7 @@ import { useAppData } from "../store/AppDataContext";
 import { styles } from "../styles/AdminDashboard.styles";
 
 const ACTIONS = [
+  { title: "Admin Overview", route: "AdminSummary", icon: "view-dashboard-outline", color: "#4f8f80" },
   { title: "Manage Users", route: "AdminUsers", icon: "account-group", color: "#7fbfb0" },
   { title: "Manage Services", route: "AdminServices", icon: "briefcase", color: "#f3b6c2" },
   { title: "System Statistics", route: "AdminStatistics", icon: "chart-box", color: "#8fc8a9" },

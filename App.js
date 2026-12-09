@@ -18,6 +18,7 @@ import ProviderRequestsScreen from "./src/components/screens/ProviderRequestsScr
 import AdminUsersScreen from "./src/components/screens/AdminUsersScreen";
 import AdminServicesScreen from "./src/components/screens/AdminServicesScreen";
 import AdminStatisticsScreen from "./src/components/screens/AdminStatisticsScreen";
+import AdminSummaryScreen from "./src/components/screens/AdminSummaryScreen";
 import AdminProfileScreen from "./src/components/screens/AdminProfileScreen";
 import ManageProfileScreen from "./src/components/screens/ManageProfileScreen";
 import ProfileScreen from "./src/components/screens/ProfileScreen";
@@ -97,6 +98,7 @@ function AppNavigator() {
                 name="AdminStatistics"
                 component={AdminStatisticsScreen}
               />
+              <Stack.Screen name="AdminSummary" component={AdminSummaryScreen} />
             </>
           )}
           <Stack.Screen name="AdminProfile" component={AdminProfileScreen} />

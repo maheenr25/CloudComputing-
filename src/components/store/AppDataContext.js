@@ -405,6 +405,7 @@ export const AppDataProvider = ({ children }) => {
       const payload = {};
       if (updates.name !== undefined) payload.name = updates.name;
       if (updates.postcode !== undefined) payload.postcode = updates.postcode;
+      if (updates.role !== undefined) payload.role = updates.role;
       if (!Object.keys(payload).length) return { success: true };
       await apiRequest(`/api/users/${profileId}`, {
         method: "PATCH",
