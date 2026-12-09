@@ -72,7 +72,9 @@ The backend deployment files are under `backend/deploy/`:
 - `backend/deploy/docker/docker-compose.yml` runs three API instances behind Nginx on `http://localhost:8080`.
 - `backend/deploy/kubernetes/` contains a three-replica Deployment, ClusterIP Service, and CPU-based HPA.
 
-The API image expects the backend package to provide `npm start` and `GET /health`. Copy `backend/.env.example` to `backend/.env` and add local secrets before running Compose.
+The API image provides `npm start` and `GET /health`. Copy `backend/.env.example` to `backend/.env` and add local Supabase values before running Compose. `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and the optional `SUPABASE_SERVICE_ROLE_KEY` are read from environment variables only; never commit `backend/.env` or place credentials in source code. Never expose the service-role key to the frontend.
+
+The Compose services share the `flexitask-network` network. Nginx routes to the three backend containers internally, while the host can access the API through `http://localhost:8080`. The Expo frontend can call `http://localhost:8080` from a browser, or `http://10.0.2.2:8080` from an Android emulator. Set the frontend API base URL to that address; do not use the internal `api-1` hostname from a host-run Expo app.
 
 ```bash
 docker compose -f backend/deploy/docker/docker-compose.yml up --build
