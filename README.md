@@ -1,16 +1,17 @@
 # FlexiTask
 
-Basic coursework starter repository.
+Service booking app with Supabase authentication and an Express API.
 
 ## Current contents
 
 - npm project configuration at the repository root
 - Express REST API foundation in `backend/`
-- Expo configuration files for future frontend setup
-- environment templates
-- frontend working area in `src/` and initial database schema in `supabase/`
+- Expo frontend in `src/`
+- Supabase authentication/session persistence and role-aware navigation
+- Express API with Bearer-token verification in `backend/`
+- database schema and signup profile trigger in `supabase/`
 
-The previous application implementation has intentionally been removed so team members can build the project from a clean starting point.
+Authentication supports consumer/provider signup, login, logout, persisted sessions, admin/provider/consumer roles, protected frontend screens, and backend token verification.
 
 ## Basic setup
 
@@ -19,6 +20,8 @@ npm install
 ```
 
 Create local environment files from `.env.example` and `backend/.env.example` when implementation begins. Do not commit those local files.
+
+The frontend requires `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY`, and `EXPO_PUBLIC_API_URL`. The backend requires `SUPABASE_URL` and `SUPABASE_ANON_KEY`; set `SUPABASE_SERVICE_ROLE_KEY` on the server to resolve canonical roles from `profiles`.
 
 ## Run the backend
 
@@ -33,5 +36,5 @@ The API defaults to port 3001. Set `PORT` in the environment or in `backend/.env
 
 ## Database foundation
 
-The initial Supabase schema is in `supabase/schema.sql`. Apply it only to a new coursework Supabase project. Future migrations should be added separately under `supabase/migrations/`.
+The Supabase schema is in `supabase/schema.sql`. It creates a `profiles` row automatically when a new auth user signs up. Apply it only to a new coursework Supabase project, or migrate existing projects by adding the `profiles.email` column and trigger separately.
 

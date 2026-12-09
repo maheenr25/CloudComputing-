@@ -53,6 +53,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    let mounted = true;
+
     const loadUser = async () => {
       try {
         const { data, error } = await supabase.auth.getSession();
@@ -66,17 +68,54 @@ export const AuthProvider = ({ children }) => {
         const userData = await readProfile(session.user);
         await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
         await AsyncStorage.setItem(TOKEN_STORAGE_KEY, session.access_token);
-        setUser(userData);
-        setAccessToken(session.access_token);
+        if (mounted) {
+          setUser(userData);
+          setAccessToken(session.access_token);
+        }
       } catch (error) {
         console.error("Error loading user:", error);
         await clearStoredSession();
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     };
 
     loadUser();
+
+    const { data: subscription } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!mounted) return;
+        if (!session) {
+          setUser(null);
+          setAccessToken(null);
+          return;
+        }
+        setAccessToken(session.access_token);
+        // Defer the profile query until the Supabase auth callback has returned.
+        // This avoids holding the auth lock while making another Supabase request.
+        setTimeout(() => {
+          readProfile(session.user)
+            .then((userData) => {
+              if (!mounted) return;
+              setUser(userData);
+              AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData));
+              AsyncStorage.setItem(TOKEN_STORAGE_KEY, session.access_token);
+            })
+            .catch((error) => {
+              console.error("Error refreshing user profile:", error);
+              if (mounted) {
+                setUser(null);
+                setAccessToken(null);
+              }
+            });
+        }, 0);
+      },
+    );
+
+    return () => {
+      mounted = false;
+      subscription?.subscription?.unsubscribe();
+    };
   }, []);
 
   const login = async (email, password) => {

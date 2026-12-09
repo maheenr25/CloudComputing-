@@ -11,14 +11,15 @@ const localWebApiUrl =
     : configuredApiUrl;
 const API_BASE_URL = String(localWebApiUrl).replace(/\/+$/, "");
 
-export async function apiRequest(path, { method = "GET", body } = {}) {
+export async function apiRequest(path, { method = "GET", body, accessToken } = {}) {
   if (!API_BASE_URL) {
     throw new Error("Missing EXPO_PUBLIC_API_URL configuration.");
   }
 
   const { data, error } = await supabase.auth.getSession();
   if (error) throw new Error(error.message);
-  if (!data.session?.access_token) {
+  const token = accessToken || data.session?.access_token;
+  if (!token) {
     throw new Error("Sign in before using the messaging service.");
   }
 
@@ -27,7 +28,7 @@ export async function apiRequest(path, { method = "GET", body } = {}) {
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
-      Authorization: `Bearer ${data.session.access_token}`,
+      Authorization: `Bearer ${token}`,
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });

@@ -1,5 +1,6 @@
 const { STATUS_CODES } = require("node:http");
 const express = require("express");
+const { requireAuth } = require("./auth");
 
 const app = express();
 
@@ -8,6 +9,14 @@ app.use(express.json({ limit: "100kb" }));
 
 app.get(["/health", "/api/health"], (_req, res) => {
   res.json({ status: "ok", instance: process.env.HOSTNAME || `${process.pid}-local` });
+});
+
+app.get("/api/auth/me", requireAuth(), (req, res) => {
+  res.json({
+    id: req.auth.user.id,
+    email: req.auth.user.email || null,
+    role: req.auth.role || null,
+  });
 });
 
 app.use((_req, res) => {
