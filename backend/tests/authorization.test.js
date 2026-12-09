@@ -19,6 +19,7 @@ const identities = {
     email: "other-provider@example.test",
   },
   "admin-token": { id: ids.admin, email: "admin@example.test" },
+  "orphan-token": { id: "77777777-7777-4777-8777-777777777777", email: "orphan@example.test" },
 };
 
 const roles = {
@@ -45,6 +46,7 @@ function resetState() {
         is_active: true,
       },
     ],
+    service_categories: [{ name: "Other" }],
     profile_directory: [
       { id: ids.provider, postcode: "SW1A 1AA" },
       { id: ids.otherProvider, postcode: "WC2N 5DU" },
@@ -187,6 +189,34 @@ function withToken(token) {
   return { Authorization: `Bearer ${token}` };
 }
 
+test("authentication rejects missing and malformed bearer credentials", async () => {
+  const missing = await api.get("/api/auth/me");
+  assert.equal(missing.status, 401);
+  assert.match(missing.body.error, /bearer token/i);
+
+  const malformed = await api.get("/api/auth/me").set({ Authorization: "Basic abc123" });
+  assert.equal(malformed.status, 401);
+  assert.match(malformed.body.error, /bearer token/i);
+});
+
+test("authentication rejects invalid tokens and profiles without a valid role", async () => {
+  const invalid = await api.get("/api/auth/me").set(withToken("invalid-token"));
+  assert.equal(invalid.status, 401);
+  assert.match(invalid.body.error, /invalid|expired/i);
+
+  const orphan = await api.get("/api/auth/me").set(withToken("orphan-token"));
+  assert.equal(orphan.status, 403);
+  assert.match(orphan.body.error, /profile/i);
+});
+
+test("authenticated users receive their verified identity and role", async () => {
+  const response = await api.get("/api/auth/me").set(withToken("admin-token"));
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, {
+    data: { id: ids.admin, email: "admin@example.test", role: "admin" },
+  });
+});
+
 test("consumers cannot create provider listings", async () => {
   const response = await api
     .post("/api/services")
@@ -201,6 +231,47 @@ test("consumers cannot create provider listings", async () => {
 
   assert.equal(response.status, 403);
   assert.equal(state.services.length, 1);
+});
+
+test("only providers can create services and only consumers can create bookings", async () => {
+  const providerService = await api
+    .post("/api/services")
+    .set(withToken("provider-token"))
+    .send({
+      name: "Provider service",
+      category: "Other",
+      description: "Allowed",
+      price: 10,
+      duration_minutes: 30,
+    });
+  assert.equal(providerService.status, 201);
+
+  for (const token of ["consumer-token", "admin-token"]) {
+    const response = await api
+      .post("/api/services")
+      .set(withToken(token))
+      .send({
+        name: "Restricted service",
+        category: "Other",
+        description: "Not allowed",
+        price: 10,
+        duration_minutes: 30,
+      });
+    assert.equal(response.status, 403);
+  }
+
+  for (const token of ["provider-token", "admin-token"]) {
+    const response = await api
+      .post("/api/bookings")
+      .set(withToken(token))
+      .send({
+        service_id: ids.service,
+        booking_date: "2026-12-10",
+        booking_time: "09:00",
+        booking_end_time: "10:00",
+      });
+    assert.equal(response.status, 403);
+  }
 });
 
 test("booking creation takes provider, consumer, price and status from trusted data", async () => {
