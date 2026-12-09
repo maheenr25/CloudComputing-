@@ -1,13 +1,19 @@
-# FlexiTask starter status
+# FlexiTask implementation status
 
-The repository is now a clean starter scaffold. It contains project configuration, npm manifests, environment templates, documentation, and empty work folders only.
+Authentication foundation is implemented:
 
-No application routes, screens, functions, database schema, migrations, tests, or deployment implementation are included.
+- Supabase consumer/provider signup and password login
+- persisted logout/session handling through `onAuthStateChange`
+- authentication context shared by the frontend
+- consumer, provider, and admin role-aware screen registration
+- protected frontend screens and API calls
+- backend Bearer-token verification against Supabase Auth
+- basic backend authentication tests
 
 ## Next steps for contributors
 
-1. Install dependencies with `npm install` in the root when frontend dependencies are added.
-2. Add backend dependencies and implementation under `backend/` when agreed by the team.
-3. Add database schema and migrations under `supabase/` when the data model is agreed.
-4. Update `README.md` as the project grows.
+1. Apply `supabase/schema.sql` to the coursework Supabase project.
+2. Copy both environment templates to local `.env` files.
+3. Install dependencies and run `npm test` from `backend/`.
+4. Add feature-specific API routes behind the existing `authenticate` middleware as the backend grows.
 
