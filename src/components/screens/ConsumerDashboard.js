@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity } from "react-native";
-import { Button, Card, Chip, Searchbar } from "react-native-paper";
+import { Button, Card, Chip, Searchbar, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import Toast from "react-native-toast-message";
 import { useAuth } from "../store/AuthContext";
 import { useAppData } from "../store/AppDataContext";
+import { apiRequest } from "../config/apiClient";
 import { formatCurrency, formatDate } from "../utils/formatters";
 import { CalendarDatePicker, TimeWheelPicker } from "../components/DateTimePickers";
 import {
@@ -33,6 +34,10 @@ export default function ConsumerDashboard({ navigation, route }) {
   const [dayFilter, setDayFilter] = useState("");
   const [timeFilter, setTimeFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [nearbyPostcode, setNearbyPostcode] = useState(user?.postcode || "");
+  const [nearbyServices, setNearbyServices] = useState([]);
+  const [nearbyLoading, setNearbyLoading] = useState(false);
+  const [nearbyError, setNearbyError] = useState("");
   const [bookingService, setBookingService] = useState(null);
   const [bookingDate, setBookingDate] = useState("");
   const [bookingStartTime, setBookingStartTime] = useState("");
@@ -79,6 +84,34 @@ export default function ConsumerDashboard({ navigation, route }) {
     setTimeFilter("");
     setCategoryFilter("");
   };
+
+  const searchNearbyServices = async (postcodeValue = nearbyPostcode) => {
+    const postcode = String(postcodeValue || "").trim();
+    if (!postcode) {
+      setNearbyServices([]);
+      setNearbyError("Enter your postcode to find nearby services.");
+      return;
+    }
+    setNearbyLoading(true);
+    setNearbyError("");
+    try {
+      const response = await apiRequest(
+        `/api/location/nearby?postcode=${encodeURIComponent(postcode)}&radius_km=10`,
+      );
+      setNearbyServices(response.data || []);
+    } catch (error) {
+      setNearbyServices([]);
+      setNearbyError(error.message);
+    } finally {
+      setNearbyLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!user?.postcode) return;
+    setNearbyPostcode(user.postcode);
+    searchNearbyServices(user.postcode);
+  }, [user?.postcode]);
 
   const confirmBooking = async () => {
     const startMinutes = timeToMinutes(bookingStartTime);
@@ -199,6 +232,22 @@ export default function ConsumerDashboard({ navigation, route }) {
         </View>
       </Card.Content>
     </Card>
+  );
+
+  const renderNearbyService = (service) => (
+    <TouchableOpacity
+      key={service.id}
+      style={styles.nearbyResultCard}
+      onPress={() => navigation.navigate("ServiceDetails", { serviceId: service.id })}
+    >
+      <View style={styles.nearbyResultInfo}>
+        <Text style={styles.nearbyResultName}>{service.name}</Text>
+        <Text style={styles.nearbyResultMeta}>
+          {service.category || "Service"} · {service.provider_postcode || "Provider postcode available"}
+        </Text>
+      </View>
+      <Text style={styles.nearbyDistance}>{Number(service.distance_km).toFixed(2)} km</Text>
+    </TouchableOpacity>
   );
 
   const renderBooking = (booking) => (
@@ -394,6 +443,45 @@ export default function ConsumerDashboard({ navigation, route }) {
                 </Card.Content>
               </Card>
             )}
+            <Card style={styles.nearbySectionCard}>
+              <Card.Content>
+                <Text style={styles.nearbyTitle}>Nearby services</Text>
+                <Text style={styles.nearbyHint}>
+                  Find active services within 10 km of a UK postcode.
+                </Text>
+                <View style={styles.nearbyInputRow}>
+                  <TextInput
+                    label="Postcode"
+                    value={nearbyPostcode}
+                    onChangeText={setNearbyPostcode}
+                    autoCapitalize="characters"
+                    mode="outlined"
+                    style={styles.nearbyInput}
+                  />
+                  <Button
+                    mode="contained"
+                    buttonColor="#7fbfb0"
+                    onPress={() => searchNearbyServices()}
+                    loading={nearbyLoading}
+                    disabled={nearbyLoading}
+                  >
+                    Find nearby
+                  </Button>
+                </View>
+                {!!nearbyError && <Text style={styles.emptyText}>{nearbyError}</Text>}
+                {!nearbyLoading && !nearbyError && nearbyServices.length === 0 && (
+                  <Text style={styles.nearbyHint}>No nearby services found yet.</Text>
+                )}
+                {!!nearbyServices.length && (
+                  <View>
+                    <Text style={styles.filterPanelLabel}>
+                      {nearbyServices.length} nearby service{nearbyServices.length === 1 ? "" : "s"}
+                    </Text>
+                    {nearbyServices.map(renderNearbyService)}
+                  </View>
+                )}
+              </Card.Content>
+            </Card>
             {bookingService && (
               <Card style={styles.bookingPickerCard}>
                 <Card.Content>
