@@ -7,6 +7,7 @@ import { useAppData } from "../store/AppDataContext";
 import { styles } from "../styles/AdminDashboard.styles";
 
 const ACTIONS = [
+  { title: "Admin Overview", route: "AdminSummary", icon: "view-dashboard-outline", color: "#4f8f80" },
   { title: "Manage Users", route: "AdminUsers", icon: "account-group", color: "#7fbfb0" },
   { title: "Manage Services", route: "AdminServices", icon: "briefcase", color: "#f3b6c2" },
   { title: "System Statistics", route: "AdminStatistics", icon: "chart-box", color: "#8fc8a9" },
@@ -32,6 +33,9 @@ export default function AdminDashboard({ navigation }) {
         </View>
         <TouchableOpacity onPress={logout}>
           <Icon name="logout" size={24} color="#2f3a33" />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate("Activity")} accessibilityLabel="Open activity">
+          <Icon name="bell-outline" size={24} color="#4f8f80" />
         </TouchableOpacity>
       </View>
       <ScrollView style={styles.content}>

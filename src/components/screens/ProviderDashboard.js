@@ -176,6 +176,9 @@ export default function ProviderDashboard({ navigation }) {
         <TouchableOpacity onPress={logout}>
           <Icon name="logout" size={24} color="#2f3a33" />
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate("Activity")} accessibilityLabel="Open activity">
+          <Icon name="bell-outline" size={24} color="#4f8f80" />
+        </TouchableOpacity>
       </View>
       <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
         {loading && <Text style={styles.emptyText}>Loading your FlexiTask data...</Text>}
@@ -359,7 +362,9 @@ export default function ProviderDashboard({ navigation }) {
             <Card.Content>
               <View style={styles.bookingHeader}>
                 <View>
-                  <Text style={styles.bookingTitle}>{booking.serviceName}</Text>
+                  <TouchableOpacity onPress={() => navigation.navigate("BookingDetails", { bookingId: booking.id })}>
+                    <Text style={styles.bookingTitle}>{booking.serviceName}</Text>
+                  </TouchableOpacity>
                   <Text style={styles.bookingDetails}>
                     {booking.consumerName} · {formatDate(booking.date)} at {booking.time}
                     {booking.endTime ? `–${booking.endTime}` : ""}
