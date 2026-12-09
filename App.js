@@ -25,6 +25,7 @@ import ProfileScreen from "./src/components/screens/ProfileScreen";
 import ConsumerProfileScreen from "./src/components/screens/ConsumerProfileScreen";
 import ServiceDetailsScreen from "./src/components/screens/ServiceDetailsScreen";
 import BookingDetailsScreen from "./src/components/screens/BookingDetailsScreen";
+import ActivityScreen from "./src/components/screens/ActivityScreen";
 import TermsOfServiceScreen from "./src/components/screens/TermsOfServiceScreen";
 import PrivacyPolicyScreen from "./src/components/screens/PrivacyPolicyScreen";
 import { flexiTaskTheme } from "./src/components/styles/theme";
@@ -85,6 +86,7 @@ function AppNavigator() {
           )}
           <Stack.Screen name="ServiceDetails" component={ServiceDetailsScreen} />
           <Stack.Screen name="BookingDetails" component={BookingDetailsScreen} />
+          <Stack.Screen name="Activity" component={ActivityScreen} />
           <Stack.Screen name="Messaging" component={MessagingScreen} />
           <Stack.Screen name="Payment" component={PaymentScreen} />
           <Stack.Screen

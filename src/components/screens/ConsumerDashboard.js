@@ -305,6 +305,9 @@ export default function ConsumerDashboard({ navigation, route }) {
         <TouchableOpacity onPress={logout}>
           <Icon name="logout" size={24} color="#2f3a33" />
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate("Activity")} accessibilityLabel="Open activity">
+          <Icon name="bell-outline" size={24} color="#4f8f80" />
+        </TouchableOpacity>
       </View>
       <View style={styles.tabs}>
         {["explore", "bookings"].map((tab) => (

@@ -176,6 +176,9 @@ export default function ProviderDashboard({ navigation }) {
         <TouchableOpacity onPress={logout}>
           <Icon name="logout" size={24} color="#2f3a33" />
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.navigate("Activity")} accessibilityLabel="Open activity">
+          <Icon name="bell-outline" size={24} color="#4f8f80" />
+        </TouchableOpacity>
       </View>
       <ScrollView style={styles.content} keyboardShouldPersistTaps="handled">
         {loading && <Text style={styles.emptyText}>Loading your FlexiTask data...</Text>}
