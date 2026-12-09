@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: flexitask-api
+  labels:
+    app: flexitask-api
+spec:
+  type: ClusterIP
+  selector:
+    app: flexitask-api
+  ports:
+    - name: http
+      port: 3001
+      targetPort: http
+      protocol: TCP
+

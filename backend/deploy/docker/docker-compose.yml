@@ -1,0 +1,31 @@
+services:
+  api-1: &api
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    env_file:
+      - path: ../../.env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+    expose:
+      - "3001"
+
+  api-2:
+    <<: *api
+
+  api-3:
+    <<: *api
+
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on:
+      - api-1
+      - api-2
+      - api-3
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+
