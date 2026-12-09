@@ -3,4 +3,9 @@ node_modules
 .env.*
 !.env.example
 npm-debug.log*
+coverage
 tests
+scripts
+deploy/docker/certs
+.git
+.gitignore
