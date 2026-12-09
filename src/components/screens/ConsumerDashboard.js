@@ -5,10 +5,10 @@ import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import Toast from "react-native-toast-message";
 import { useAuth } from "../store/AuthContext";
 import { useAppData } from "../store/AppDataContext";
-import { apiRequest } from "../config/apiClient";
 import { formatCurrency, formatDate } from "../utils/formatters";
 import { CalendarDatePicker, TimeWheelPicker } from "../components/DateTimePickers";
 import {
+  WEEKDAYS,
   formatAvailabilityForDisplay,
   getWeekdayKey,
   parseAvailability,
@@ -17,16 +17,22 @@ import {
 } from "../utils/availability";
 import { styles } from "../styles/ConsumerDashboard.styles";
 
+const TIME_FILTERS = [
+  { key: "morning", label: "Morning", start: 6 * 60, end: 12 * 60 },
+  { key: "afternoon", label: "Afternoon", start: 12 * 60, end: 17 * 60 },
+  { key: "evening", label: "Evening", start: 17 * 60, end: 24 * 60 },
+];
+
 export default function ConsumerDashboard({ navigation, route }) {
   const { user, logout } = useAuth();
   const { users, services, bookings, createBooking, updateBooking, dataError, loading } =
     useAppData();
   const [activeTab, setActiveTab] = useState("explore");
   const [searchQuery, setSearchQuery] = useState("");
-  const [nearbyOnly, setNearbyOnly] = useState(false);
-  const [nearbyServiceIds, setNearbyServiceIds] = useState([]);
-  const [nearbyLoading, setNearbyLoading] = useState(false);
-  const [nearbyError, setNearbyError] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [dayFilter, setDayFilter] = useState("");
+  const [timeFilter, setTimeFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [bookingService, setBookingService] = useState(null);
   const [bookingDate, setBookingDate] = useState("");
   const [bookingStartTime, setBookingStartTime] = useState("");
@@ -41,57 +47,38 @@ export default function ConsumerDashboard({ navigation, route }) {
     navigation.setParams({ serviceId: undefined });
   }, [navigation, route?.params?.serviceId, services]);
 
-  useEffect(() => {
-    if (!nearbyOnly) {
-      setNearbyServiceIds([]);
-      setNearbyError("");
-      setNearbyLoading(false);
-      return undefined;
-    }
-    if (!user?.postcode) {
-      setNearbyServiceIds([]);
-      setNearbyError("Add your postcode to find nearby services.");
-      return undefined;
-    }
-    let active = true;
-    setNearbyServiceIds([]);
-    setNearbyLoading(true);
-    setNearbyError("");
-    apiRequest(
-      `/api/location/nearby?postcode=${encodeURIComponent(user.postcode)}&radius_km=10`,
-    )
-      .then((response) => {
-        if (active) setNearbyServiceIds((response.data || []).map((service) => service.id));
-      })
-      .catch((error) => {
-        if (active) setNearbyError(error.message);
-      })
-      .finally(() => {
-        if (active) setNearbyLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [nearbyOnly, user?.postcode]);
+  const categories = useMemo(
+    () => [...new Set(services.map((service) => service.category).filter(Boolean))].sort(),
+    [services],
+  );
 
   const filteredServices = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    const matches = services.filter((service) => {
+    const selectedTime = TIME_FILTERS.find((item) => item.key === timeFilter);
+    return services.filter((service) => {
       const matchesSearch =
         !query ||
         [service.name, service.category, service.providerName, service.description]
           .some((value) => String(value || "").toLowerCase().includes(query));
-      const matchesNearby = !nearbyOnly || nearbyServiceIds.includes(service.id);
-      return matchesSearch && matchesNearby;
+      const matchesCategory = !categoryFilter || service.category === categoryFilter;
+      const availability = parseAvailability(service.availability);
+      const matchesDay = !dayFilter || availability?.days.includes(dayFilter);
+      const matchesTime =
+        !selectedTime ||
+        (availability &&
+          timeToMinutes(availability.startTime) < selectedTime.end &&
+          timeToMinutes(availability.endTime) > selectedTime.start);
+      return matchesSearch && matchesCategory && matchesDay && matchesTime;
     });
-    if (!nearbyOnly) return matches;
-    const nearestOrder = new Map(
-      nearbyServiceIds.map((serviceId, index) => [serviceId, index]),
-    );
-    return matches.sort(
-      (left, right) => nearestOrder.get(left.id) - nearestOrder.get(right.id),
-    );
-  }, [nearbyOnly, nearbyServiceIds, searchQuery, services]);
+  }, [categoryFilter, dayFilter, searchQuery, services, timeFilter]);
+
+  const activeFilterCount = [dayFilter, timeFilter, categoryFilter].filter(Boolean).length;
+
+  const clearFilters = () => {
+    setDayFilter("");
+    setTimeFilter("");
+    setCategoryFilter("");
+  };
 
   const confirmBooking = async () => {
     const startMinutes = timeToMinutes(bookingStartTime);
@@ -335,18 +322,78 @@ export default function ConsumerDashboard({ navigation, route }) {
                 style={styles.searchBar}
               />
               <Chip
-                selected={nearbyOnly}
-                onPress={() => setNearbyOnly((value) => !value)}
-                icon="map-marker-radius"
+                selected={filtersOpen}
+                onPress={() => setFiltersOpen((value) => !value)}
+                icon="filter-variant"
               >
-                Nearby
+                Filters{activeFilterCount ? ` (${activeFilterCount})` : ""}
               </Chip>
             </View>
             <Text style={styles.filterPanelLabel}>
-              {nearbyOnly ? `Within 10 km of ${user?.postcode || "your postcode"}` : "All available services"}
+              {activeFilterCount
+                ? `${filteredServices.length} service${filteredServices.length === 1 ? "" : "s"} match your filters`
+                : "Browse all available services"}
             </Text>
-            {nearbyLoading && <Text style={styles.emptyText}>Finding nearby services...</Text>}
-            {!!nearbyError && <Text style={styles.emptyText}>{nearbyError}</Text>}
+            {filtersOpen && (
+              <Card style={styles.filterPanelCard}>
+                <Card.Content>
+                  <Text style={styles.filterPanelLabel}>Day available</Text>
+                  <View style={styles.filterChipRow}>
+                    <Chip compact selected={!dayFilter} onPress={() => setDayFilter("")} style={styles.filterChip}>
+                      Any day
+                    </Chip>
+                    {WEEKDAYS.map(({ key, label }) => (
+                      <Chip
+                        key={key}
+                        compact
+                        selected={dayFilter === key}
+                        onPress={() => setDayFilter(dayFilter === key ? "" : key)}
+                        style={styles.filterChip}
+                      >
+                        {label}
+                      </Chip>
+                    ))}
+                  </View>
+                  <Text style={styles.filterPanelLabel}>Time available</Text>
+                  <View style={styles.filterChipRow}>
+                    <Chip compact selected={!timeFilter} onPress={() => setTimeFilter("")} style={styles.filterChip}>
+                      Any time
+                    </Chip>
+                    {TIME_FILTERS.map((item) => (
+                      <Chip
+                        key={item.key}
+                        compact
+                        selected={timeFilter === item.key}
+                        onPress={() => setTimeFilter(timeFilter === item.key ? "" : item.key)}
+                        style={styles.filterChip}
+                      >
+                        {item.label}
+                      </Chip>
+                    ))}
+                  </View>
+                  <Text style={styles.filterPanelLabel}>Service category</Text>
+                  <View style={styles.filterChipRow}>
+                    <Chip compact selected={!categoryFilter} onPress={() => setCategoryFilter("")} style={styles.filterChip}>
+                      All categories
+                    </Chip>
+                    {categories.map((category) => (
+                      <Chip
+                        key={category}
+                        compact
+                        selected={categoryFilter === category}
+                        onPress={() => setCategoryFilter(categoryFilter === category ? "" : category)}
+                        style={styles.filterChip}
+                      >
+                        {category}
+                      </Chip>
+                    ))}
+                  </View>
+                  <View style={styles.filterActionsRow}>
+                    <Button compact onPress={clearFilters}>Clear filters</Button>
+                  </View>
+                </Card.Content>
+              </Card>
+            )}
             {bookingService && (
               <Card style={styles.bookingPickerCard}>
                 <Card.Content>
@@ -393,13 +440,11 @@ export default function ConsumerDashboard({ navigation, route }) {
                 </Card.Content>
               </Card>
             )}
-            {nearbyLoading || nearbyError ? null : filteredServices.length ? (
+            {filteredServices.length ? (
               filteredServices.map(renderService)
             ) : (
               <Text style={styles.emptyText}>
-                {nearbyOnly
-                  ? "No services found near your postcode."
-                  : "No services match your search."}
+                No services match your search and filters.
               </Text>
             )}
           </>
