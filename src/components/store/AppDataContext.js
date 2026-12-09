@@ -157,7 +157,7 @@ export const AppDataProvider = ({ children }) => {
     try {
       const profilesQuery =
         user.role === "admin"
-          ? supabase.from("profiles").select("id, name, email, role, postcode")
+          ? apiRequest("/api/admin/users")
           : supabase.from("profile_directory").select("id, name, role, postcode");
       const [initialProfilesRes, servicesResponse, bookingsResponse, paymentsResponse] =
         await Promise.all([
@@ -166,7 +166,10 @@ export const AppDataProvider = ({ children }) => {
           apiRequest("/api/bookings"),
           apiRequest("/api/payments"),
         ]);
-      let profilesRes = initialProfilesRes;
+      let profilesRes =
+        user.role === "admin"
+          ? { data: initialProfilesRes?.data || [], error: null }
+          : initialProfilesRes;
       if (
         user.role !== "admin" &&
         profilesRes.error &&
