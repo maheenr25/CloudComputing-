@@ -15,5 +15,5 @@ Authentication foundation is implemented:
 1. Apply `supabase/schema.sql` to the coursework Supabase project.
 2. Copy both environment templates to local `.env` files.
 3. Install dependencies and run `npm test` from `backend/`.
-4. Add feature-specific API routes behind `requireAuth()` as the backend grows.
+4. Add feature-specific API routes behind the existing `authenticate` middleware as the backend grows.
 
