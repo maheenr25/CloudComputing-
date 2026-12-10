@@ -2,5 +2,6 @@
   "python.terminal.useEnvFile": true,
   "workbench.colorCustomizations": {
     "statusBar.background": "#1f1f1f"
-  }
+  },
+  "python-envs.defaultEnvManager": "ms-python.python:venv"
 }
