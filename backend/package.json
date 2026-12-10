@@ -5,8 +5,8 @@
   "description": "REST API for FlexiTask using Supabase Auth and database policies",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
+    "start": "node --use-system-ca server.js",
+    "dev": "node --use-system-ca --watch server.js",
     "verify:deployment": "node scripts/verify-deployment.js",
     "verify:supabase": "node scripts/verify-supabase.js",
     "test": "node --test tests/api.test.js tests/authorization.test.js tests/rate-limit.test.js tests/setup-docs.test.js",
