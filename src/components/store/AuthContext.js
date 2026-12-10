@@ -121,6 +121,8 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       const normalizedEmail = String(email || "").trim().toLowerCase();
+      // Supabase Auth performs password verification and hashing; passwords are
+      // never copied into profiles, AsyncStorage, or sent to the Express API.
       const { data, error } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
         password,
@@ -154,6 +156,8 @@ export const AuthProvider = ({ children }) => {
         throw new Error("Please complete all required fields.");
       }
 
+      // Supabase Auth stores the password securely; never persist it in the
+      // profile table or local application storage.
       const { data, error } = await supabase.auth.signUp({
         email: normalizedEmail,
         password,

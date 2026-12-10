@@ -226,6 +226,22 @@ test("an upstream auth outage is reported as unavailable instead of invalid cred
   assert.match(response.body.error, /authentication is unavailable/i);
 });
 
+test("the API never accepts passwords for profile creation", async () => {
+  const response = await api
+    .post("/api/users")
+    .set(withToken("consumer-token"))
+    .send({
+      email: "new-user@example.test",
+      password: "ExamplePassword123!",
+      name: "New User",
+      role: "consumer",
+    });
+
+  assert.equal(response.status, 405);
+  assert.match(response.body.error, /Supabase Auth/i);
+  assert.match(response.body.error, /passwords are never accepted/i);
+});
+
 test("consumers cannot create provider listings", async () => {
   const response = await api
     .post("/api/services")

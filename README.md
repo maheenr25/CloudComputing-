@@ -12,6 +12,15 @@ Expo/React Native service marketplace connected to an Express REST API and Supab
 
 The frontend uses the Supabase public key for authentication and sends the resulting bearer token to the backend API. Keep server credentials in `backend/.env` only.
 
+### Password hashing and password boundary
+
+Password hashing is handled by Supabase Auth. The frontend sends the password only
+to `supabase.auth.signUp()` or `supabase.auth.signInWithPassword()`; the Express
+API never accepts, stores, logs, or hashes a password itself. The `public.profiles`
+table contains account/profile data only and references `auth.users(id)`. This
+prevents duplicate or weaker application-level hashing and keeps password hashes
+inside Supabase Auth's protected `auth.users` system.
+
 ## Basic setup
 
 ```bash
