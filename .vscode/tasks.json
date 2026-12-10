@@ -1,0 +1,79 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Start FlexiTask web",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"start",
+				"--",
+				"--web"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start FlexiTask API",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"start"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start FlexiTask web 8082",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"start",
+				"--",
+				"--web",
+				"--port",
+				"8082"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start FlexiTask API backend",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"backend",
+				"start"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start FlexiTask web 8083",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"start",
+				"--",
+				"--web",
+				"--port",
+				"8083"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Restart FlexiTask API with CORS",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"--prefix",
+				"backend",
+				"start"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

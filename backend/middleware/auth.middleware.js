@@ -1,6 +1,7 @@
 const { createSupabaseClient } = require("../config/supabase");
 
 async function authenticate(req, res, next) {
+  // Every protected API request must carry a Supabase access token.
   const authorization = req.get("authorization") || "";
   const match = /^Bearer\s+(\S+)$/i.exec(authorization);
 
@@ -9,6 +10,7 @@ async function authenticate(req, res, next) {
   }
 
   try {
+    // Supabase validates the JWT and returns the authenticated account.
     const supabase = createSupabaseClient(match[1]);
     const { data: authData, error: authError } = await supabase.auth.getUser(match[1]);
     if (authError?.name === "AuthRetryableFetchError" || authError?.status >= 500) {
@@ -18,6 +20,7 @@ async function authenticate(req, res, next) {
       return res.status(401).json({ error: "Invalid or expired bearer token" });
     }
 
+    // The role is read from the database profile, not trusted from the client.
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("id,role")
@@ -38,6 +41,7 @@ async function authenticate(req, res, next) {
 }
 
 function requireRole(...roles) {
+  // Route handlers use this guard for least-privilege role enforcement.
   return (req, res, next) => {
     if (!roles.includes(req.user?.role)) {
       return res.status(403).json({ error: "You do not have permission to perform this action" });
