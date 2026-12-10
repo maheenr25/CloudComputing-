@@ -1,19 +1,45 @@
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { createServer } = require("node:http");
-const { after, before, test } = require("node:test");
+const { after, before, beforeEach, test } = require("node:test");
 const app = require("../app");
 
-const userId = "376de8c0-8539-4e35-b6e1-60979b41f96c";
-const otherId = "4bfec968-0c1b-4299-b2a9-ddff7e6468c0";
+const providerId = "376de8c0-8539-4e35-b6e1-60979b41f96c";
+const consumerId = "4bfec968-0c1b-4299-b2a9-ddff7e6468c0";
 const serviceId = "08704d65-f037-4c59-87d9-08ad3f78cb83";
 const bookingId = "854f7470-29be-4bfa-a988-e60718f0e7d0";
-const token = "test-access-token";
+const missingId = "c94f7cc9-da3c-4e12-8331-b506605686ff";
+const failureId = "3900ee50-abe2-47d9-bca0-219ffcb88900";
+const providerToken = "provider-access-token";
+const consumerToken = "consumer-access-token";
 const anonKey = "test-project-public-key";
-
-const service = { id: serviceId, provider_id: userId, title: "Tutoring", price: 20, active: true };
-const booking = { id: bookingId, service_id: serviceId, consumer_id: userId, status: "pending" };
+const profiles = {
+  [providerToken]: { id: providerId, role: "provider" },
+  [consumerToken]: { id: consumerId, role: "consumer" },
+};
+const serviceInput = {
+  name: "Tutoring",
+  category: "Other",
+  description: "Maths tuition",
+  price: 20,
+  duration_minutes: 30,
+};
+const bookingInput = {
+  service_id: serviceId,
+  booking_date: "2027-01-15",
+  booking_time: "13:00",
+  booking_end_time: "13:30",
+};
+const bookingFields = {
+  ...bookingInput,
+  provider_id: providerId,
+  consumer_id: consumerId,
+  price: 20,
+  status: "pending",
+};
+const booking = { id: bookingId, ...bookingFields };
 const databaseRequests = [];
+let service;
 let api;
 let supabase;
 
@@ -31,22 +57,39 @@ async function listen(server) {
 before(async () => {
   supabase = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
-    if (req.headers.authorization !== `Bearer ${token}` || req.headers.apikey !== anonKey) {
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization || "")?.[1];
+    const profile = profiles[token];
+    if (!profile || req.headers.apikey !== anonKey) {
       return send(res, 401, { message: "Bad credentials" });
     }
-    if (url.pathname === "/auth/v1/user") return send(res, 200, { id: userId });
+    if (url.pathname === "/auth/v1/user") return send(res, 200, { id: profile.id });
 
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined;
     const query = Object.fromEntries(url.searchParams);
-    databaseRequests.push({ method: req.method, path: url.pathname, query, body });
+    if (url.pathname === "/rest/v1/profiles") {
+      return send(res, 200, query.id === `eq.${profile.id}` ? [profile] : []);
+    }
+    databaseRequests.push({ method: req.method, path: url.pathname, query, body, token });
 
+    if (url.pathname === "/rest/v1/service_categories") {
+      return send(res, 200, [{ name: serviceInput.category }]);
+    }
     if (url.pathname === "/rest/v1/services") {
-      if (req.method === "POST") return send(res, 201, { ...service, ...body });
-      if (req.method === "PATCH") return send(res, 200, { ...service, ...body });
-      if (query.id && query.id !== `eq.${serviceId}`) return send(res, 200, []);
-      return send(res, 200, [service]);
+      if (query.id === `eq.${failureId}`) {
+        return send(res, 500, { code: "XX000", message: "Mock database failure detail" });
+      }
+      if (req.method === "POST") {
+        service = { id: serviceId, is_active: true, ...body };
+        return send(res, 201, service);
+      }
+      const matches = service
+        && (!query.id || query.id === `eq.${service.id}`)
+        && (!query.provider_id || query.provider_id === `eq.${service.provider_id}`)
+        && (service.is_active || profile.id === service.provider_id);
+      if (req.method === "PATCH" && matches) service = { ...service, ...body };
+      return send(res, 200, matches ? [service] : []);
     }
     if (url.pathname === "/rest/v1/bookings") {
       if (req.method === "POST") return send(res, 201, { ...booking, ...body });
@@ -60,6 +103,11 @@ before(async () => {
   await once(api, "listening");
 });
 
+beforeEach(() => {
+  service = { id: serviceId, is_active: true, ...serviceInput, provider_id: providerId };
+  databaseRequests.length = 0;
+});
+
 after(async () => {
   await Promise.all([api, supabase].map((server) => new Promise((resolve) => {
     server.close(resolve);
@@ -67,7 +115,7 @@ after(async () => {
   })));
 });
 
-function request(path, { method = "GET", body, accessToken = token } = {}) {
+function request(path, { method = "GET", body, accessToken = providerToken } = {}) {
   const headers = {};
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   if (body) headers["Content-Type"] = "application/json";
@@ -82,65 +130,89 @@ test("both resources require a verified Supabase token", async () => {
   assert.equal(databaseRequests.length, 0);
 });
 
-test("services use Maheen's columns and tie writes to the token owner", async () => {
-  let response = await request("services");
+test("service HTTP CRUD uses the current schema and deactivates listings", async () => {
+  service = null;
+  let response = await request("services", {
+    method: "POST", body: { ...serviceInput, provider_id: consumerId },
+  });
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).data.id, serviceId);
+  assert.deepEqual(databaseRequests.at(-1).body, { ...serviceInput, provider_id: providerId });
+
+  response = await request("services");
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { data: [service] });
 
   response = await request(`services/${serviceId}`);
+  assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { data: service });
   assert.equal((await request("services/not-a-uuid")).status, 400);
-
-  response = await request("services", {
-    method: "POST", body: { title: " Tutoring ", price: 20, provider_id: otherId },
-  });
-  assert.equal(response.status, 201);
-  assert.equal(response.headers.get("location"), `/api/services/${serviceId}`);
-  assert.deepEqual(databaseRequests.at(-1).body, { title: "Tutoring", price: 20, provider_id: userId });
+  assert.equal((await request(`services/${missingId}`)).status, 404);
 
   response = await request(`services/${serviceId}`, { method: "PATCH", body: { price: 25 } });
   assert.equal(response.status, 200);
   assert.deepEqual(databaseRequests.at(-1).body, { price: 25 });
-  assert.equal(databaseRequests.at(-1).query.provider_id, `eq.${userId}`);
+  assert.equal(databaseRequests.at(-1).query.provider_id, `eq.${providerId}`);
+  response = await request(`services/${serviceId}`);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.price, 25);
 
   response = await request(`services/${serviceId}`, { method: "DELETE" });
   assert.equal(response.status, 204);
   assert.equal(databaseRequests.at(-1).method, "PATCH");
-  assert.deepEqual(databaseRequests.at(-1).body, { active: false });
+  assert.deepEqual(databaseRequests.at(-1).body, { is_active: false });
+  assert.equal((await request(`services/${serviceId}`, { accessToken: consumerToken })).status, 404);
+  response = await request(`services/${serviceId}`);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.is_active, false);
 });
 
-test("booking creation requires an active service and leaves the status to the database", async () => {
-  const start = databaseRequests.length;
-  const scheduledFor = "2027-01-15T13:00:00Z";
+test("service API returns a generic 500 on an unexpected database failure", async (t) => {
+  const logError = t.mock.method(console, "error", () => {});
+  const response = await request(`services/${failureId}`);
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: "An unexpected server error occurred" });
+  assert.equal(logError.mock.callCount(), 1);
+});
+
+test("booking creation derives price, participants, and initial status from trusted data", async () => {
   let response = await request("bookings", {
     method: "POST",
-    body: { service_id: serviceId, scheduled_for: scheduledFor, consumer_id: otherId, status: "accepted" },
+    accessToken: consumerToken,
+    body: { ...bookingInput, consumer_id: providerId, provider_id: consumerId, price: 1, status: "accepted" },
   });
   assert.equal(response.status, 201);
-  assert.equal((await response.json()).data.status, "pending");
-  const [lookup, insert] = databaseRequests.slice(start);
-  assert.equal(lookup.query.active, "eq.true");
+  assert.deepEqual((await response.json()).data, booking);
+  const [lookup, insert] = databaseRequests;
+  assert.equal(lookup.query.id, `eq.${serviceId}`);
+  assert.match(lookup.query.select, /is_active/);
   assert.equal(insert.path, "/rest/v1/bookings");
-  assert.deepEqual(insert.body, { service_id: serviceId, consumer_id: userId, scheduled_for: scheduledFor });
+  assert.equal(insert.token, consumerToken);
+  assert.deepEqual(insert.body, bookingFields);
 
-  response = await request("bookings", { method: "POST", body: { service_id: otherId } });
+  service.is_active = false;
+  response = await request("bookings", { method: "POST", accessToken: consumerToken, body: bookingInput });
   assert.equal(response.status, 404);
   assert.equal(databaseRequests.at(-1).method, "GET");
   assert.equal(databaseRequests.at(-1).path, "/rest/v1/services");
 
   response = await request("bookings", {
-    method: "POST", body: { service_id: serviceId, scheduled_for: "2027-02-30T13:00:00Z" },
+    method: "POST",
+    accessToken: consumerToken,
+    body: { ...bookingInput, booking_date: "2027-02-30" },
   });
   assert.equal(response.status, 400);
 });
 
 test("booking reads use the caller's token to query the bookings table", async () => {
-  let response = await request("bookings");
+  let response = await request("bookings", { accessToken: consumerToken });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { data: [booking] });
   assert.equal(databaseRequests.at(-1).path, "/rest/v1/bookings");
+  assert.equal(databaseRequests.at(-1).token, consumerToken);
+  assert.equal(databaseRequests.at(-1).query.consumer_id, `eq.${consumerId}`);
 
-  response = await request(`bookings/${bookingId}`);
+  response = await request(`bookings/${bookingId}`, { accessToken: consumerToken });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { data: booking });
   assert.equal(databaseRequests.at(-1).query.id, `eq.${bookingId}`);

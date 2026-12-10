@@ -9,11 +9,11 @@
     "dev": "node --watch server.js",
     "verify:deployment": "node scripts/verify-deployment.js",
     "verify:supabase": "node scripts/verify-supabase.js",
-    "test": "node --test tests/api.test.js tests/authorization.test.js tests/rate-limit.test.js tests/setup-docs.test.js",
+    "test": "node --test tests/api.test.js tests/authorization.test.js tests/rate-limit.test.js tests/setup-docs.test.js tests/supabase-api.test.js",
     "test:load": "node scripts/load-test.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",

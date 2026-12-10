@@ -348,6 +348,27 @@ test("providers cannot edit another provider's service or booking", async () => 
   assert.equal(state.bookings[0].status, "pending");
 });
 
+test("a rejected listing cannot create a service category", async () => {
+  const response = await api.post("/api/services").set(withToken("provider-token")).send({
+    name: "Invalid service",
+    category: "Unused category",
+    description: "Test service",
+    price: -1,
+    duration_minutes: 30,
+  });
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(state.service_categories, [{ name: "Other" }]);
+});
+
+test("editing another provider's listing cannot create a service category", async () => {
+  const response = await api.patch(`/api/services/${ids.service}`)
+    .set(withToken("other-provider-token")).send({ category: "Unused category" });
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(state.service_categories, [{ name: "Other" }]);
+});
+
 test("booking completion updates only status and leaves completed_at to the database trigger", async () => {
   state.bookings[0].status = "accepted";
   const response = await api

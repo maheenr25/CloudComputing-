@@ -26,6 +26,8 @@ Copy `.env.example` to `.env` and set `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_S
 
 ## Run the backend
 
+Use Node.js 22 or later, as required by the locked Supabase SDK.
+
 ```bash
 cd backend
 npm ci
@@ -69,6 +71,18 @@ Authenticated API requests use `Authorization: Bearer <access_token>` and requir
 | `POST /api/bookings` | Consumers request an active service with `service_id`, `booking_date` (`YYYY-MM-DD`), `booking_time`, and `booking_end_time` (24-hour time). The booking starts pending. |
 | `PATCH /api/bookings/:id` | Change the booking’s `status` according to the caller’s role and the database’s transition rules. |
 | `DELETE /api/bookings/:id` | Cancel an eligible pending or accepted booking. |
+
+### Accounts, messaging, simulated payments and nearby search
+
+| Request | Behavior |
+| --- | --- |
+| `GET /api/auth/me` | Return the identity and role associated with the verified Supabase session. |
+| `GET /api/users/:id` or `PATCH /api/users/:id` | Read or update a profile as its owner or as an administrator. Account creation and deletion go through Supabase Auth. |
+| `GET /api/admin/summary` and `GET /api/admin/users` | List counts or profiles for administrators. The message count reflects the rows visible to the signed-in administrator under message privacy policies. |
+| `GET /api/messages` and `POST /api/messages` | List or send messages for bookings you participate in. The API gets the sender ID from the session. |
+| `GET /api/payments` and `POST /api/payments/simulate` | View permitted payment records or simulate payment for an accepted booking as its consumer. |
+| `GET /api/location/postcode/:postcode` | Look up a UK postcode through Postcodes.io. This route is public. |
+| `GET /api/location/nearby?postcode=SW1A%201AA&radius_km=10` | Search for active services by distance from a UK postcode as a signed-in consumer. |
 
 ## Database foundation
 

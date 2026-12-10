@@ -17,7 +17,7 @@ const METRICS = [
   ["profiles", "Users", "account-group"],
   ["services", "Services", "briefcase-outline"],
   ["bookings", "Bookings", "calendar-check-outline"],
-  ["messages", "Messages", "message-text-outline"],
+  ["messages", "Messages visible to you", "message-text-outline"],
   ["payments", "Payments", "cash-multiple"],
 ];
 

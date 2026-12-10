@@ -73,6 +73,15 @@ async function run() {
     return result;
   }
 
+  async function verifyStoredService(id, { price, active }) {
+    // Read the temporary row independently of the Express response.
+    const row = checked(await fixtureClient.from("services").select("id,price,is_active")
+      .eq("id", id).single(), "Verify stored service");
+    assert.equal(row.price, price);
+    assert.equal(row.is_active, active);
+    console.log(`Hosted service ${row.id} | price=${row.price} | active=${row.is_active}`);
+  }
+
   try {
     server = app.listen(0, "127.0.0.1");
     await once(server, "listening");
@@ -124,12 +133,15 @@ async function run() {
       },
     });
     assert.equal(service.provider_id, provider.id);
+    await verifyStoredService(service.id, { price: 12.5, active: true });
     const servicePath = `/api/services/${service.id}`;
     assert.ok((await request("/api/services", { as: consumer })).data.some(({ id }) => id === service.id));
     assert.equal((await request(servicePath, { as: consumer })).data.id, service.id);
     assert.equal((await request(servicePath, {
       as: provider, method: "PATCH", body: { price: 15 },
     })).data.price, 15);
+    assert.equal((await request(servicePath, { as: consumer })).data.price, 15);
+    await verifyStoredService(service.id, { price: 15, active: true });
     await request(servicePath, { as: provider, method: "PUT", body: { description: "Updated test listing" } });
     const postcode = await request("/api/location/postcode/SW1A%201AA");
     assert.equal(postcode.data.postcode, "SW1A 1AA");
@@ -193,6 +205,7 @@ async function run() {
     assert.ok(completed.data.completed_at);
     await request(servicePath, { as: provider, method: "DELETE", status: 204 });
     await request(servicePath, { as: consumer, status: 404 });
+    await verifyStoredService(service.id, { price: 15, active: false });
   } finally {
     server?.close();
     const failures = [];
