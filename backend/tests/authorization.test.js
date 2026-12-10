@@ -405,12 +405,41 @@ test("admin routes and payment simulation enforce roles", async () => {
     .set(withToken("provider-token"));
   assert.equal(adminResponse.status, 403);
 
+  const consumerAdminResponse = await api
+    .get("/api/admin/summary")
+    .set(withToken("consumer-token"));
+  assert.equal(consumerAdminResponse.status, 403);
+
+  const adminSummaryResponse = await api
+    .get("/api/admin/summary")
+    .set(withToken("admin-token"));
+  assert.equal(adminSummaryResponse.status, 200);
+
   const paymentResponse = await api
     .post("/api/payments/simulate")
     .set(withToken("provider-token"))
     .send({ booking_id: ids.booking });
   assert.equal(paymentResponse.status, 403);
   assert.equal(state.rpcCalls.length, 0);
+});
+
+test("profile reads are limited to the caller unless the caller is an admin", async () => {
+  const ownProfile = await api
+    .get(`/api/users/${ids.consumer}`)
+    .set(withToken("consumer-token"));
+  assert.equal(ownProfile.status, 200);
+  assert.equal(ownProfile.body.data.id, ids.consumer);
+
+  const crossProfile = await api
+    .get(`/api/users/${ids.provider}`)
+    .set(withToken("consumer-token"));
+  assert.equal(crossProfile.status, 403);
+
+  const adminProfile = await api
+    .get(`/api/users/${ids.provider}`)
+    .set(withToken("admin-token"));
+  assert.equal(adminProfile.status, 200);
+  assert.equal(adminProfile.body.data.id, ids.provider);
 });
 
 test("users cannot promote their own profile through the profile API", async () => {
